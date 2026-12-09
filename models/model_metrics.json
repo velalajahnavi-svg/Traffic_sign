@@ -1,0 +1,21 @@
+{
+  "model_name": "TrafficSignCNN (3-Block TensorFlow/Keras CNN)",
+  "model_file": "traffic_sign_model.keras",
+  "input_shape": [
+    32,
+    32,
+    3
+  ],
+  "num_classes": 43,
+  "dataset_samples": {
+    "train": 26661,
+    "validation": 4706,
+    "test": 7842
+  },
+  "epochs_completed": 20,
+  "train_accuracy": 99.41,
+  "val_accuracy": 99.89,
+  "test_accuracy": 99.77,
+  "test_loss": 0.008,
+  "trained_at_utc": "2026-12-09 07:12:42 UTC"
+}
