@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Dataset & local runtime artifacts
+dataset/*
+!dataset/.gitkeep
+static/uploads/*
+!static/uploads/.gitkeep
+prediction_history.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/

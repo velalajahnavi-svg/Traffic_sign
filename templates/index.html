@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Traffic Sign Recognition System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-navy sticky-top">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('index') }}">
+                <span class="brand-badge"><i class="bi bi-sign-stop-fill"></i></span>
+                <span>TrafficSign AI</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav ms-auto gap-1 mt-2 mt-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="{{ url_for('index') }}">
+                            <i class="bi bi-camera me-1"></i> Recognize Sign
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('dashboard') }}">
+                            <i class="bi bi-speedometer2 me-1"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('history_page') }}">
+                            <i class="bi bi-clock-history me-1"></i> History
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay d-none" role="status" aria-live="polite">
+        <div class="loading-box">
+            <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" aria-hidden="true"></div>
+            <h5 class="fw-bold mb-1">Analyzing Traffic Sign...</h5>
+            <p class="text-muted small mb-0">Preprocessing image &amp; running CNN inference</p>
+        </div>
+    </div>
+
+    <main class="container py-4">
+        <!-- Hero Section -->
+        <section class="hero-header mb-4">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <span class="badge bg-primary bg-opacity-25 text-white border border-primary border-opacity-50 mb-2">
+                        Deep Learning &bull; TensorFlow / Keras CNN &bull; GTSRB ({{ num_classes }} Classes)
+                    </span>
+                    <h1 class="h3 fw-bold mb-2">AI-Based Traffic Sign Recognition System</h1>
+                    <p class="hero-subtitle mb-0">
+                        Upload any traffic sign image (JPG, JPEG, or PNG) to classify the sign, inspect its category
+                        and road meaning, and view the CNN model's prediction confidence.
+                    </p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    {% if model_available %}
+                        <span class="badge bg-success fs-6 px-3 py-2">
+                            <i class="bi bi-check-circle-fill me-1"></i> CNN Model Ready
+                        </span>
+                    {% else %}
+                        <span class="badge bg-warning text-dark fs-6 px-3 py-2">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i> Model Not Trained Yet
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        {% if not model_available %}
+        <div class="alert alert-warning border-warning d-flex align-items-start gap-3 mb-4" role="alert">
+            <i class="bi bi-info-circle-fill fs-4 mt-1"></i>
+            <div>
+                <h6 class="fw-bold mb-1">Trained Model Required Before Making Predictions</h6>
+                <p class="mb-1 small">
+                    <code>models/traffic_sign_model.keras</code> was not found. This app never generates fake or random predictions.
+                    Download the GTSRB dataset into <code>dataset/</code> and run <code>python train_model.py</code> to train and save the CNN model.
+                </p>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-sm btn-outline-dark mt-1">View Model Setup on Dashboard</a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Upload & Prediction Grid -->
+        <div class="row g-4">
+            <!-- Left Column: Image Upload -->
+            <div class="col-lg-5">
+                <div class="card-clean h-100">
+                    <div class="card-header-navy d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-cloud-upload me-2"></i>Upload Traffic Sign Image</span>
+                        <span class="badge bg-primary">JPG / PNG</span>
+                    </div>
+                    <div class="card-body p-4">
+                        <div id="errorAlert" class="alert alert-danger d-none align-items-center mb-3" role="alert">
+                            <i class="bi bi-exclamation-octagon-fill me-2"></i>
+                            <span id="errorMessage" class="small"></span>
+                        </div>
+
+                        <form id="uploadForm" novalidate>
+                            <input
+                                type="file"
+                                id="imageInput"
+                                name="image"
+                                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                                class="d-none"
+                            >
+
+                            <div id="dropZone" class="drop-zone mb-3" tabindex="0" role="button" aria-label="Upload traffic sign image by clicking or dragging and dropping">
+                                <div class="drop-zone-icon">
+                                    <i class="bi bi-images"></i>
+                                </div>
+                                <h6 class="fw-semibold text-dark mb-1">Drag &amp; drop an image here</h6>
+                                <p class="text-muted small mb-2">or click to browse from your computer</p>
+                                <span class="badge bg-white text-secondary border">Supports JPG, JPEG, PNG (max 5 MB)</span>
+                            </div>
+
+                            <div id="previewContainer" class="d-none mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span id="selectedFileName" class="small fw-medium text-truncate me-2"></span>
+                                    <button type="button" id="clearSelectionBtn" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-x-lg"></i> Clear
+                                    </button>
+                                </div>
+                                <div class="preview-frame">
+                                    <img id="previewImage" src="" alt="Selected traffic sign preview">
+                                </div>
+                            </div>
+
+                            <button type="submit" id="predictBtn" class="btn btn-blue w-100 py-2 fw-semibold" disabled>
+                                <i class="bi bi-cpu me-2"></i>Recognize Traffic Sign
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Prediction Result -->
+            <div class="col-lg-7">
+                <div class="card-clean h-100">
+                    <div class="card-header-navy d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-stars me-2"></i>Prediction Result</span>
+                        <a href="{{ url_for('history_page') }}" class="btn btn-sm btn-outline-light">
+                            View History
+                        </a>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Empty Initial State -->
+                        <div id="emptyResultState" class="text-center py-5">
+                            <div class="mb-3 text-primary" style="font-size: 3rem;">
+                                <i class="bi bi-signpost-split"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Ready for Classification</h5>
+                            <p class="text-muted small mx-auto" style="max-width: 420px;">
+                                Upload a traffic sign image on the left and click <strong>Recognize Traffic Sign</strong>.
+                                The CNN will preprocess the image to 32&times;32 RGB and predict the matching GTSRB class.
+                            </p>
+                        </div>
+
+                        <!-- Populated Result Content -->
+                        <div id="resultContent" class="d-none">
+                            <div class="row g-4 align-items-center">
+                                <div class="col-md-5">
+                                    <div class="preview-frame">
+                                        <img id="resultImage" src="" alt="Uploaded traffic sign">
+                                    </div>
+                                    <div class="text-center mt-2">
+                                        <small class="text-muted" id="resultTimestamp"></small>
+                                    </div>
+                                </div>
+                                <div class="col-md-7">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                        <span id="resultCategory" class="category-badge">Category</span>
+                                        <span id="resultClassId" class="badge bg-light text-dark border">Class ID</span>
+                                    </div>
+                                    <h3 id="resultName" class="h4 fw-bold text-dark mb-3">Sign Name</h3>
+
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="small fw-semibold text-secondary">Prediction Confidence</span>
+                                            <span id="resultConfidenceText" class="fw-bold text-primary">0.00%</span>
+                                        </div>
+                                        <div class="confidence-track">
+                                            <div id="resultConfidenceBar" class="confidence-fill" style="width: 0%;"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3 rounded-3 bg-light border mb-3">
+                                        <div class="small fw-semibold text-dark mb-1">
+                                            <i class="bi bi-info-circle me-1 text-primary"></i>What This Sign Means
+                                        </div>
+                                        <p id="resultDescription" class="small text-secondary mb-0"></p>
+                                    </div>
+
+                                    <div>
+                                        <div class="small fw-semibold text-dark mb-2">Top-3 CNN Predictions</div>
+                                        <div id="topPredictionsList"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Supported Traffic Signs Catalog -->
+        <section class="card-clean mt-4">
+            <div class="card-header-navy d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-grid-3x3-gap me-2"></i>Supported Traffic Sign Classes ({{ num_classes }} GTSRB Classes)</span>
+                <input
+                    type="search"
+                    id="signCatalogSearch"
+                    class="form-control form-control-sm"
+                    style="max-width: 280px;"
+                    placeholder="Filter signs by name or category..."
+                >
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 360px;">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th style="width: 90px;">Class ID</th>
+                                <th>Traffic Sign Name</th>
+                                <th style="width: 170px;">Category</th>
+                                <th>Description</th>
+                            </tr>
+                        </thead>
+                        <tbody id="signCatalogBody">
+                            {% for sign in sign_classes %}
+                            <tr>
+                                <td class="fw-semibold text-muted">#{{ sign.id }}</td>
+                                <td class="fw-semibold text-dark">{{ sign.name }}</td>
+                                <td><span class="category-badge">{{ sign.category }}</span></td>
+                                <td class="small text-secondary">{{ sign.description }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer-navy">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>AI-Based Traffic Sign Recognition System &bull; TensorFlow/Keras CNN &amp; Flask</span>
+            <span>GTSRB Dataset ({{ num_classes }} Classes)</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
